@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import connectDB from './config/db.js';
 import healthRoutes from './routes/healthRoutes.js';
 import authRoutes from './routes/authRoutes.js';
+import mealRoutes from './routes/mealRoutes.js';
 import { notFoundHandler, errorHandler } from './middleware/errorMiddleware.js';
 
 dotenv.config();
@@ -47,6 +48,9 @@ app.use('/api/health', healthRoutes);
 
 // Authentication routes (register, login, profile, change-password, logout)
 app.use('/api/auth', authRoutes);
+
+// Meal routes (browse, search, filter, chef meal management)
+app.use('/api/meals', mealRoutes);
 
 // 404 and centralized error handling
 app.use(notFoundHandler);
