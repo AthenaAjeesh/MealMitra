@@ -29,3 +29,9 @@ yarn-error.log*
 Thumbs.db
 .vscode/
 .idea/
+
+# Temporary uploaded images
+server/uploads/
+
+# Local test images
+*_images.jpg

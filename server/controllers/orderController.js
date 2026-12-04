@@ -1,0 +1,342 @@
+
+import Order from '../models/Order.js';
+import Cart from '../models/Cart.js';
+import Meal from '../models/Meal.js';
+import User from '../models/User.js';
+
+// Place an order using the logged-in customer's cart
+export const placeOrder = async (req, res, next) => {
+  try {
+    const { deliveryAddress, paymentMethod } = req.body;
+
+    if (!deliveryAddress || !paymentMethod) {
+      return res.status(400).json({
+        success: false,
+        message: 'Delivery address and payment method are required',
+      });
+    }
+
+    const requiredAddressFields = [
+      'fullName', 'phone', 'line1', 'city', 'state', 'pincode',
+    ];
+
+    for (const field of requiredAddressFields) {
+      if (!String(deliveryAddress[field] || '').trim()) {
+        return res.status(400).json({
+          success: false,
+          message: `${field} is required in delivery address`,
+        });
+      }
+    }
+
+    const validPaymentMethods = [
+      'cod', 'upi', 'card', 'netbanking', 'wallet',
+    ];
+
+    if (!validPaymentMethods.includes(paymentMethod)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid payment method',
+      });
+    }
+
+    const cart = await Cart.findOne({ user: req.user._id })
+      .populate('items.meal');
+
+    if (!cart || cart.items.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Your cart is empty',
+      });
+    }
+
+    const chefId = cart.items[0].meal?.chef?.toString();
+
+    if (!chefId || cart.items.some(
+      (item) => !item.meal || item.meal.chef.toString() !== chefId
+    )) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please place separate orders for meals from different chefs',
+      });
+    }
+
+    const chef = await User.findOne({
+      _id: chefId,
+      role: 'chef',
+      isActive: true,
+    });
+
+    if (!chef || chef.chefProfile?.isAcceptingOrders === false) {
+      return res.status(400).json({
+        success: false,
+        message: 'This chef is currently not accepting orders',
+      });
+    }
+
+    const orderItems = [];
+
+    for (const item of cart.items) {
+      const meal = await Meal.findOne({
+        _id: item.meal._id,
+        isActive: true,
+        isAvailable: true,
+      });
+
+      if (!meal) {
+        return res.status(400).json({
+          success: false,
+          message: `${item.meal.name} is currently unavailable`,
+        });
+      }
+
+      const deliveryDate = new Date(item.deliveryDate);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      if (deliveryDate < today) {
+        return res.status(400).json({
+          success: false,
+          message: `Delivery date for ${meal.name} is in the past`,
+        });
+      }
+
+      if (
+        meal.availability?.days?.length &&
+        !meal.availability.days.includes(deliveryDate.getDay())
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: `${meal.name} is not available on the selected day`,
+        });
+      }
+
+      if (!meal.availability?.slots?.includes(item.deliverySlot)) {
+        return res.status(400).json({
+          success: false,
+          message: `Selected delivery slot for ${meal.name} is unavailable`,
+        });
+      }
+
+      orderItems.push({
+        meal: meal._id,
+        mealName: meal.name,
+        mealImage: meal.images?.[0],
+        cuisine: meal.cuisine,
+        dietType: meal.dietType,
+        quantity: item.quantity,
+        unitPrice: item.priceAtAdd,
+        deliveryDate: item.deliveryDate,
+        deliverySlot: item.deliverySlot,
+        specialInstructions: item.specialInstructions,
+      });
+    }
+
+    const subtotal = orderItems.reduce(
+      (sum, item) => sum + item.unitPrice * item.quantity,
+      0
+    );
+
+    // Delivery fee and discount remain zero until pricing rules are defined.
+    const deliveryFee = 0;
+    const discount = 0;
+    const totalAmount = subtotal + deliveryFee - discount;
+
+    const order = await Order.create({
+      customer: req.user._id,
+      chef: chefId,
+      items: orderItems,
+      deliveryAddress,
+      payment: {
+        method: paymentMethod,
+        status: 'pending',
+      },
+      subtotal,
+      deliveryFee,
+      discount,
+      totalAmount,
+    });
+
+    // Clear the cart only after the order has been saved.
+    cart.items = [];
+    cart.appliedCoupon = undefined;
+    await cart.save();
+
+    res.status(201).json({
+      success: true,
+      message: 'Order placed successfully',
+      order,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Get all orders belonging to the logged-in customer
+export const getMyOrders = async (req, res, next) => {
+  try {
+    const orders = await Order.find({ customer: req.user._id })
+      .populate('chef', 'name email')
+      .sort({ createdAt: -1 });
+
+    res.status(200).json({
+      success: true,
+      count: orders.length,
+      orders,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Get a single order by ID
+export const getOrderById = async (req, res, next) => {
+  try {
+    const order = await Order.findById(req.params.id)
+      .populate('customer', 'name email phone')
+      .populate('chef', 'name email');
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: 'Order not found',
+      });
+    }
+
+    const isOwner = order.customer._id.toString() === req.user._id.toString();
+    const isChef = order.chef._id.toString() === req.user._id.toString();
+    const isAdmin = req.user.role === 'admin';
+
+    if (!isOwner && !isChef && !isAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: 'You are not authorized to view this order',
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      order,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Get orders assigned to the logged-in chef
+export const getChefOrders = async (req, res, next) => {
+  try {
+    const orders = await Order.find({ chef: req.user._id })
+      .populate('customer', 'name email phone')
+      .sort({ createdAt: -1 });
+
+    res.status(200).json({
+      success: true,
+      count: orders.length,
+      orders,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Update order status (chef/admin)
+export const updateOrderStatus = async (req, res, next) => {
+  try {
+    const { status } = req.body;
+
+    const validStatuses = [
+      'confirmed',
+      'preparing',
+      'out_for_delivery',
+      'delivered',
+    ];
+
+    if (!validStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid order status',
+      });
+    }
+
+    const order = await Order.findById(req.params.id);
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: 'Order not found',
+      });
+    }
+
+    if (
+      req.user.role !== 'admin' &&
+      order.chef.toString() !== req.user._id.toString()
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: 'You are not authorized to update this order',
+      });
+    }
+
+    const allowedTransitions = {
+      pending: ['confirmed'],
+      confirmed: ['preparing'],
+      preparing: ['out_for_delivery'],
+      out_for_delivery: ['delivered'],
+    };
+
+    if (!allowedTransitions[order.status]?.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot change order status from ${order.status} to ${status}`,
+      });
+    }
+
+    order.status = status;
+    await order.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Order status updated successfully',
+      order,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Cancel an order (customer)
+export const cancelOrder = async (req, res, next) => {
+  try {
+    const order = await Order.findOne({
+      _id: req.params.id,
+      customer: req.user._id,
+    });
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: 'Order not found',
+      });
+    }
+
+    if (!['pending', 'confirmed'].includes(order.status)) {
+      return res.status(400).json({
+        success: false,
+        message: 'This order can no longer be cancelled',
+      });
+    }
+
+    order.status = 'cancelled';
+    order.cancellationReason = req.body.reason || 'Cancelled by customer';
+    await order.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Order cancelled successfully',
+      order,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
