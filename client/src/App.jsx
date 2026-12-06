@@ -7,6 +7,13 @@ import RegisterPage from './pages/RegisterPage';
 import LoginPage from './pages/LoginPage';
 import MealsPage from './pages/MealsPage';
 import ChefDashboardPage from './pages/ChefDashboardPage';
+import CartPage from './pages/CartPage';
+import CheckoutPage from './pages/CheckoutPage';
+import OrderSuccessPage from './pages/OrderSuccessPage';
+import MyOrdersPage from './pages/MyOrdersPage';
+import TrackOrderPage from './pages/TrackOrderPage';
+import SubscribePage from './pages/SubscribePage';
+import MySubscriptionsPage from './pages/MySubscriptionsPage';
 
 export default function App() {
   return (
@@ -14,20 +21,16 @@ export default function App() {
       <Routes>
         <Route element={<MainLayout />}>
           <Route path="/" element={<HomePage />} />
+          <Route path="/meals" element={<MealsPage />} />
 
-          <Route 
-            path="/meals" 
-                element={
-                <MealsPage/>
-            } 
+          <Route path="/subscribe" element={<SubscribePage />} />
+
+          <Route
+            path="/my-subscriptions"
+            element={<MySubscriptionsPage />}
           />
 
-          <Route 
-            path="/chef/dashboard" 
-              element={
-                <ChefDashboardPage/>
-             } 
-          />
+          <Route path="/chef/dashboard" element={<ChefDashboardPage />} />
 
           <Route
             path="/plans"
@@ -40,19 +43,13 @@ export default function App() {
             }
           />
 
-          <Route
-            path="/cart"
-            element={
-              <StageRoadmapPage
-                title="Your Meal Cart"
-                stageLabel="Coming Soon"
-                description="Your selected homemade meals will appear here."
-              />
-            }
-          />
+          <Route path="/cart" element={<CartPage />} />
+          <Route path="/checkout" element={<CheckoutPage />} />
+          <Route path="/order-success" element={<OrderSuccessPage />} />
+          <Route path="/my-orders" element={<MyOrdersPage />} />
+          <Route path="/track-order/:id" element={<TrackOrderPage />} />
 
           <Route path="/login" element={<LoginPage />} />
-
           <Route path="/register" element={<RegisterPage />} />
 
           <Route

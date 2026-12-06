@@ -157,6 +157,7 @@ export const addToCart = async (req, res, next) => {
 };
 
 // Update cart item quantity
+
 export const updateCartItem = async (req, res, next) => {
   try {
     const { quantity } = req.body;
@@ -189,17 +190,24 @@ export const updateCartItem = async (req, res, next) => {
     item.quantity = quantity;
     await cart.save();
 
+    const updatedCart = await Cart.findById(cart._id).populate({
+      path: 'items.meal',
+      select: 'name description price discountedPrice images chef availability isAvailable isActive',
+    });
+
     res.status(200).json({
       success: true,
       message: 'Cart quantity updated successfully',
-      cart,
+      cart: updatedCart,
     });
   } catch (error) {
     next(error);
   }
 };
 
+
 // Remove an item from cart
+
 export const removeFromCart = async (req, res, next) => {
   try {
     const cart = await Cart.findOne({ user: req.user._id });
@@ -223,17 +231,24 @@ export const removeFromCart = async (req, res, next) => {
     item.deleteOne();
     await cart.save();
 
+    const updatedCart = await Cart.findById(cart._id).populate({
+      path: 'items.meal',
+      select: 'name description price discountedPrice images chef availability isAvailable isActive',
+    });
+
     res.status(200).json({
       success: true,
       message: 'Meal removed from cart successfully',
-      cart,
+      cart: updatedCart,
     });
   } catch (error) {
     next(error);
   }
 };
 
+
 // Clear the customer's cart
+
 export const clearCart = async (req, res, next) => {
   try {
     const cart = await Cart.findOne({ user: req.user._id });

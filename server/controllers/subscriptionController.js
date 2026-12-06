@@ -1,19 +1,10 @@
 
 import Subscription from '../models/Subscription.js';
-import Meal from '../models/Meal.js';
-import User from '../models/User.js';
+import Order from '../models/Order.js';
 
-// ---------------------------------------------------------------------------
-// Helper: Validate delivery address
-// ---------------------------------------------------------------------------
 const validateAddress = (address) => {
   const requiredFields = [
-    'fullName',
-    'phone',
-    'line1',
-    'city',
-    'state',
-    'pincode',
+    'fullName', 'phone', 'line1', 'city', 'state', 'pincode',
   ];
 
   if (!address) return false;
@@ -23,45 +14,35 @@ const validateAddress = (address) => {
   );
 };
 
-// ---------------------------------------------------------------------------
+const validPlans = ['daily', 'weekly', 'monthly'];
+
+const validSlots = [
+  'Breakfast (7am–10am)',
+  'Lunch (12pm–2pm)',
+  'Evening Snack (4pm–6pm)',
+  'Dinner (7pm–9pm)',
+];
+
 // 1. CREATE SUBSCRIPTION
-// POST /api/subscriptions
-// ---------------------------------------------------------------------------
 export const createSubscription = async (req, res, next) => {
   try {
     const {
-      mealId,
       plan,
-      deliverySlot,
+      dietPreference = 'any',
+      preferredSlots = [],
+      preferredDays = [],
+      budgetPerMeal,
       startDate,
-      deliveryAddress,
-      paymentMethod,
+      deliveryAddress,      
     } = req.body;
 
     if (
-      !mealId ||
-      !plan ||
-      !deliverySlot ||
-      !startDate ||
-      !deliveryAddress ||
-      !paymentMethod
-    ) {
+      !plan || !startDate || !deliveryAddress) {
       return res.status(400).json({
         success: false,
-        message: 'Please provide all required subscription details.',
+        message: 'Please provide the plan, start date, and delivery address.',
       });
     }
-
-    const validPlans = ['daily', 'weekly', 'monthly'];
-    const validSlots = [
-      'Breakfast (7am–10am)',
-      'Lunch (12pm–2pm)',
-      'Evening Snack (4pm–6pm)',
-      'Dinner (7pm–9pm)',
-    ];
-    const validPaymentMethods = [
-      'cod', 'upi', 'card', 'netbanking', 'wallet',
-    ];
 
     if (!validPlans.includes(plan)) {
       return res.status(400).json({
@@ -70,52 +51,40 @@ export const createSubscription = async (req, res, next) => {
       });
     }
 
-    if (!validSlots.includes(deliverySlot)) {
+    if (!['any', 'veg', 'non-veg', 'vegan'].includes(dietPreference)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid delivery slot.',
+        message: 'Invalid food preference.',
       });
     }
 
-    if (!validPaymentMethods.includes(paymentMethod)) {
+    if (
+      !Array.isArray(preferredSlots) ||
+      !preferredSlots.every((slot) => validSlots.includes(slot))
+    ) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid payment method.',
+        message: 'Invalid delivery slot preferences.',
       });
     }
+
+    if (
+      !Array.isArray(preferredDays) ||
+      !preferredDays.every(
+        (day) => Number.isInteger(day) && day >= 0 && day <= 6
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid delivery day preferences.',
+      });
+    }
+
 
     if (!validateAddress(deliveryAddress)) {
       return res.status(400).json({
         success: false,
         message: 'Please provide a complete delivery address.',
-      });
-    }
-
-    const meal = await Meal.findById(mealId);
-
-    if (!meal || !meal.isActive || !meal.isAvailable) {
-      return res.status(404).json({
-        success: false,
-        message: 'Meal not found or currently unavailable.',
-      });
-    }
-
-    const chef = await User.findById(meal.chef);
-
-    if (!chef || !chef.isActive || chef.chefProfile?.isAcceptingOrders === false) {
-      return res.status(400).json({
-        success: false,
-        message: 'This chef is currently not accepting orders.',
-      });
-    }
-
-    if (
-      meal.availability?.slots?.length &&
-      !meal.availability.slots.includes(deliverySlot)
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: 'This meal is not available in the selected delivery slot.',
       });
     }
 
@@ -149,47 +118,20 @@ export const createSubscription = async (req, res, next) => {
     const endDate = new Date(parsedStartDate);
     endDate.setDate(endDate.getDate() + durationDays - 1);
 
-    // Get the days on which this meal is available.
-    const availableDays = meal.availability?.days?.length
-    ? meal.availability.days
-    : [0, 1, 2, 3, 4, 5, 6];
-
-    // Ensure the subscription starts on an available delivery day.
-    if (!availableDays.includes(parsedStartDate.getDay())) {
-    return res.status(400).json({
-        success: false,
-        message: 'This meal is not available on the selected start date.',
-    });
-    }
-
-    // Count actual delivery days within the subscription period.
-    let deliveryCount = 0;
-    const currentDate = new Date(parsedStartDate);
-
-    while (currentDate <= endDate) {
-    if (availableDays.includes(currentDate.getDay())) {
-        deliveryCount++;
-    }
-
-    currentDate.setDate(currentDate.getDate() + 1);
-    }
-
-    const pricePerMeal = meal.discountedPrice ?? meal.price;
-    const totalAmount = pricePerMeal * deliveryCount;
-
     const subscription = await Subscription.create({
       customer: req.user._id,
-      meal: meal._id,
-      chef: chef._id,
       plan,
-      deliverySlot,
+      dietPreference,
+      preferredSlots,
+      preferredDays,
+      budgetPerMeal:
+        budgetPerMeal === '' || budgetPerMeal === undefined
+          ? null
+          : Number(budgetPerMeal),
       startDate: parsedStartDate,
       endDate,
       status: 'active',
-      pricePerMeal,
-      totalAmount,
       payment: {
-        method: paymentMethod,
         status: 'pending',
       },
       deliveryAddress: {
@@ -206,7 +148,7 @@ export const createSubscription = async (req, res, next) => {
 
     res.status(201).json({
       success: true,
-      message: 'Subscription created successfully.',
+      message: 'Flexible meal subscription created successfully.',
       subscription,
     });
   } catch (error) {
@@ -214,17 +156,12 @@ export const createSubscription = async (req, res, next) => {
   }
 };
 
-// ---------------------------------------------------------------------------
 // 2. GET CUSTOMER SUBSCRIPTIONS
-// GET /api/subscriptions/my-subscriptions
-// ---------------------------------------------------------------------------
 export const getMySubscriptions = async (req, res, next) => {
   try {
     const subscriptions = await Subscription.find({
       customer: req.user._id,
-    })
-      .populate('meal', 'name image price cuisine dietType')
-      .populate('chef', 'name');
+    }).populate('generatedOrders');
 
     res.status(200).json({
       success: true,
@@ -236,15 +173,10 @@ export const getMySubscriptions = async (req, res, next) => {
   }
 };
 
-// ---------------------------------------------------------------------------
 // 3. GET SINGLE SUBSCRIPTION
-// GET /api/subscriptions/:id
-// ---------------------------------------------------------------------------
 export const getSubscriptionById = async (req, res, next) => {
   try {
     const subscription = await Subscription.findById(req.params.id)
-      .populate('meal')
-      .populate('chef', 'name email phone')
       .populate('customer', 'name email phone')
       .populate('generatedOrders');
 
@@ -258,14 +190,11 @@ export const getSubscriptionById = async (req, res, next) => {
     const isOwner =
       subscription.customer._id.toString() === req.user._id.toString();
 
-    const isAssignedChef =
-      subscription.chef._id.toString() === req.user._id.toString();
+    const isAssignedChef = subscription.generatedOrders.some(
+      (order) => order.chef?.toString() === req.user._id.toString()
+    );
 
-    if (
-      !isOwner &&
-      !isAssignedChef &&
-      req.user.role !== 'admin'
-    ) {
+    if (!isOwner && !isAssignedChef && req.user.role !== 'admin') {
       return res.status(403).json({
         success: false,
         message: 'You are not authorized to view this subscription.',
@@ -281,10 +210,7 @@ export const getSubscriptionById = async (req, res, next) => {
   }
 };
 
-// ---------------------------------------------------------------------------
 // 4. PAUSE SUBSCRIPTION
-// PATCH /api/subscriptions/:id/pause
-// ---------------------------------------------------------------------------
 export const pauseSubscription = async (req, res, next) => {
   try {
     const subscription = await Subscription.findOne({
@@ -306,14 +232,14 @@ export const pauseSubscription = async (req, res, next) => {
       });
     }
 
-    subscription.status = 'paused';
-
     if (req.body.resumeDate) {
       const resumeDate = new Date(req.body.resumeDate);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
 
       if (
         Number.isNaN(resumeDate.getTime()) ||
-        resumeDate <= new Date() ||
+        resumeDate <= today ||
         resumeDate > subscription.endDate
       ) {
         return res.status(400).json({
@@ -325,6 +251,7 @@ export const pauseSubscription = async (req, res, next) => {
       subscription.resumeDate = resumeDate;
     }
 
+    subscription.status = 'paused';
     await subscription.save();
 
     res.status(200).json({
@@ -337,10 +264,7 @@ export const pauseSubscription = async (req, res, next) => {
   }
 };
 
-// ---------------------------------------------------------------------------
 // 5. RESUME SUBSCRIPTION
-// PATCH /api/subscriptions/:id/resume
-// ---------------------------------------------------------------------------
 export const resumeSubscription = async (req, res, next) => {
   try {
     const subscription = await Subscription.findOne({
@@ -387,10 +311,7 @@ export const resumeSubscription = async (req, res, next) => {
   }
 };
 
-// ---------------------------------------------------------------------------
 // 6. SKIP A DELIVERY DATE
-// PATCH /api/subscriptions/:id/skip
-// ---------------------------------------------------------------------------
 export const skipDelivery = async (req, res, next) => {
   try {
     const subscription = await Subscription.findOne({
@@ -439,7 +360,7 @@ export const skipDelivery = async (req, res, next) => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    if (skipDate < today || skipDate < start || skipDate > end) {
+    if (skipDate <= today || skipDate < start || skipDate > end) {
       return res.status(400).json({
         success: false,
         message: 'You can only skip a future delivery date within the subscription period.',
@@ -466,10 +387,7 @@ export const skipDelivery = async (req, res, next) => {
   }
 };
 
-// ---------------------------------------------------------------------------
 // 7. CANCEL SUBSCRIPTION
-// PATCH /api/subscriptions/:id/cancel
-// ---------------------------------------------------------------------------
 export const cancelSubscription = async (req, res, next) => {
   try {
     const subscription = await Subscription.findOne({
@@ -516,17 +434,21 @@ export const cancelSubscription = async (req, res, next) => {
   }
 };
 
-// ---------------------------------------------------------------------------
 // 8. GET CHEF SUBSCRIPTIONS
-// GET /api/subscriptions/chef
-// ---------------------------------------------------------------------------
+// Shows subscriptions that have generated orders assigned to this chef.
 export const getChefSubscriptions = async (req, res, next) => {
   try {
-    const subscriptions = await Subscription.find({
+    const chefOrders = await Order.find({
       chef: req.user._id,
+    }).select('_id');
+
+    const orderIds = chefOrders.map((order) => order._id);
+
+    const subscriptions = await Subscription.find({
+      generatedOrders: { $in: orderIds },
     })
       .populate('customer', 'name email phone')
-      .populate('meal', 'name image price cuisine dietType');
+      .populate('generatedOrders');
 
     res.status(200).json({
       success: true,

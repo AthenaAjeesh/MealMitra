@@ -37,3 +37,151 @@
     font-family: var(--font-serif);
   }
 }
+
+
+
+
+/* MealMitra burst celebration */
+.confetti-piece {
+  position: absolute;
+  left: 50%;
+  top: 35%;
+  width: 10px;
+  height: 15px;
+  background: var(--confetti-color);
+  border-radius: 3px;
+  opacity: 0;
+  animation: confetti-burst 1.6s ease-out forwards;
+  animation-delay: var(--delay);
+}
+
+.confetti-piece:nth-child(3n) {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.confetti-piece:nth-child(3n + 1) {
+  width: 6px;
+  height: 18px;
+}
+
+@keyframes confetti-burst {
+  0% {
+    transform: translate(-50%, -50%) scale(0.2) rotate(0deg);
+    opacity: 1;
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: translate(
+      calc(-50% + var(--x)),
+      calc(-50% + var(--y))
+    ) rotate(var(--rotation));
+    opacity: 0;
+  }
+}
+
+/* MealMitra Order Tracking Animations */
+
+.confirmed-pop {
+  animation: confirmed-pop 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes confirmed-pop {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.12);
+  }
+}
+
+.chef-cooking {
+  animation: chef-cooking 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes chef-cooking {
+  from {
+    transform: rotate(-10deg) translateY(0);
+  }
+  to {
+    transform: rotate(10deg) translateY(-4px);
+  }
+}
+
+.scooter-move {
+  animation: scooter-move 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes scooter-move {
+  from {
+    transform: translateX(-4px);
+  }
+  to {
+    transform: translateX(5px);
+  }
+}
+
+.delivered-pop {
+  animation: delivered-pop 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes delivered-pop {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.2) rotate(10deg);
+  }
+}
+
+/* Delivered Order Confetti Celebration */
+
+.delivered-confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.confetti-burst-piece {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 9px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--confetti-color);
+  opacity: 0;
+  animation: delivered-confetti-burst 1.8s ease-out infinite;
+  animation-delay: var(--delay);
+}
+
+.confetti-burst-piece:nth-child(3n) {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+@keyframes delivered-confetti-burst {
+  0% {
+    transform: translate(-50%, -50%) scale(0.2) rotate(0deg);
+    opacity: 1;
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: translate(
+      calc(-50% + var(--x)),
+      calc(-50% + var(--y))
+    ) rotate(var(--rotation));
+    opacity: 0;
+  }
+}

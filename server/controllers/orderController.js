@@ -5,6 +5,7 @@ import Meal from '../models/Meal.js';
 import User from '../models/User.js';
 
 // Place an order using the logged-in customer's cart
+
 export const placeOrder = async (req, res, next) => {
   try {
     const { deliveryAddress, paymentMethod } = req.body;
@@ -132,45 +133,67 @@ export const placeOrder = async (req, res, next) => {
       });
     }
 
-    const subtotal = orderItems.reduce(
-      (sum, item) => sum + item.unitPrice * item.quantity,
-      0
+    // Group cart items by delivery date.
+    const itemsByDate = new Map();
+
+    for (const item of orderItems) {
+      const dateKey = new Date(item.deliveryDate)
+        .toISOString()
+        .split('T')[0];
+
+      if (!itemsByDate.has(dateKey)) {
+        itemsByDate.set(dateKey, []);
+      }
+
+      itemsByDate.get(dateKey).push(item);
+    }
+
+    // Create one separate order for each delivery date.
+    const orderDocuments = Array.from(itemsByDate.values()).map(
+      (items) => {
+        const subtotal = items.reduce(
+          (sum, item) => sum + item.unitPrice * item.quantity,
+          0
+        );
+
+        const deliveryFee = 0;
+        const discount = 0;
+
+        return {
+          customer: req.user._id,
+          chef: chefId,
+          items,
+          deliveryAddress,
+          payment: {
+            method: paymentMethod,
+            status: 'pending',
+          },
+          subtotal,
+          deliveryFee,
+          discount,
+          totalAmount: subtotal + deliveryFee - discount,
+        };
+      }
     );
 
-    // Delivery fee and discount remain zero until pricing rules are defined.
-    const deliveryFee = 0;
-    const discount = 0;
-    const totalAmount = subtotal + deliveryFee - discount;
+    const orders = await Order.create(orderDocuments);
 
-    const order = await Order.create({
-      customer: req.user._id,
-      chef: chefId,
-      items: orderItems,
-      deliveryAddress,
-      payment: {
-        method: paymentMethod,
-        status: 'pending',
-      },
-      subtotal,
-      deliveryFee,
-      discount,
-      totalAmount,
-    });
-
-    // Clear the cart only after the order has been saved.
+    // Clear the cart only after all orders have been created.
     cart.items = [];
     cart.appliedCoupon = undefined;
     await cart.save();
 
     res.status(201).json({
       success: true,
-      message: 'Order placed successfully',
-      order,
+      message: 'Orders placed successfully',
+      count: orders.length,
+      orders,
     });
   } catch (error) {
     next(error);
   }
 };
+
 
 // Get all orders belonging to the logged-in customer
 export const getMyOrders = async (req, res, next) => {
