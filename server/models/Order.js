@@ -73,7 +73,7 @@ const paymentSchema = new Schema(
   {
     method: {
       type: String,
-      enum: ['cod', 'upi', 'card', 'netbanking', 'wallet'],
+      enum: ['cod', 'upi', 'card', 'netbanking', 'wallet', 'razorpay'],
       required: true,
     },
     status: {
