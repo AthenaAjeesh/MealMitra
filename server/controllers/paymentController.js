@@ -279,22 +279,54 @@ export const verifyRazorpayPayment = async (req, res, next) => {
   }
 };
 
-// Mark an abandoned or failed checkout as failed. This never marks an order as paid.
-
+// Record only a failure confirmed by Razorpay. Closing Checkout is not a failure.
 export const markRazorpayPaymentFailed = async (req, res, next) => {
   try {
-    const { razorpayOrderId } = req.body;
+    const { razorpayOrderId, razorpayPaymentId } = req.body;
 
-    if (!razorpayOrderId) {
+    if (!razorpayOrderId || !razorpayPaymentId) {
       return res.status(400).json({
         success: false,
-        message: 'Razorpay order ID is required.',
+        message: 'Razorpay order and payment IDs are required.',
       });
     }
 
-    res.status(200).json({
+    const orders = await Order.find({
+      customer: req.user._id,
+      'payment.gatewayOrderId': razorpayOrderId,
+      'payment.status': 'pending',
+    });
+
+    if (!orders.length) {
+      return res.status(404).json({
+        success: false,
+        message: 'No pending MealMitra orders were found for this payment.',
+      });
+    }
+
+    const razorpay = getRazorpay();
+    const payment = await razorpay.payments.fetch(razorpayPaymentId);
+
+    if (payment.order_id !== razorpayOrderId || payment.status !== 'failed') {
+      return res.status(400).json({
+        success: false,
+        message: 'Razorpay has not confirmed a failed payment for this order.',
+      });
+    }
+
+    await Order.updateMany(
+      {
+        _id: { $in: orders.map((order) => order._id) },
+        customer: req.user._id,
+        'payment.gatewayOrderId': razorpayOrderId,
+        'payment.status': 'pending',
+      },
+      { $set: { 'payment.status': 'failed' } }
+    );
+
+    return res.status(200).json({
       success: true,
-      message: 'Payment failure received. Order kept pending for verification or retry.',
+      message: 'Razorpay confirmed the failed payment. You can retry from your cart.',
     });
   } catch (error) {
     next(error);
