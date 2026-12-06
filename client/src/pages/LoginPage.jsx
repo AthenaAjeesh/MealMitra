@@ -38,8 +38,9 @@ export default function LoginPage() {
         password: formData.password,
       });
 
-      navigate('/');
-    } catch (err) {
+      const redirectTo = location.state?.from || '/';
+
+      navigate(redirectTo, { replace: true });    } catch (err) {
       setError(
         err.response?.data?.message || 'Login failed. Please try again.'
       );

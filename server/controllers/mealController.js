@@ -472,19 +472,19 @@ export const toggleAvailability = async (req, res, next) => {
 //   - Existing order history still has valid, readable meal data.
 //   - The chef can see it in getMyMeals (which shows all meals including inactive).
 // ---------------------------------------------------------------------------
+
 export const deleteMeal = async (req, res, next) => {
   try {
-    // ── 1. Find the meal ─────────────────────────────────────────────────────
     const meal = await Meal.findById(req.params.id);
 
-    if (!meal || !meal.isActive) {
+    if (!meal) {
       return res.status(404).json({
         success: false,
         message: 'Meal not found.',
       });
     }
 
-    // ── 2. Ownership check ───────────────────────────────────────────────────
+    // Verify ownership even if the meal is already inactive.
     if (!isOwner(meal, req.user._id)) {
       return res.status(403).json({
         success: false,
@@ -492,9 +492,11 @@ export const deleteMeal = async (req, res, next) => {
       });
     }
 
-    // ── 3. Soft delete ───────────────────────────────────────────────────────
-    meal.isActive = false;
-    await meal.save();
+    // Soft delete only if it hasn't already been deleted.
+    if (meal.isActive) {
+      meal.isActive = false;
+      await meal.save();
+    }
 
     return res.status(200).json({
       success: true,
@@ -503,8 +505,12 @@ export const deleteMeal = async (req, res, next) => {
 
   } catch (error) {
     if (error.name === 'CastError') {
-      return res.status(404).json({ success: false, message: 'Meal not found.' });
+      return res.status(404).json({
+        success: false,
+        message: 'Meal not found.',
+      });
     }
+
     next(error);
   }
 };

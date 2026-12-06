@@ -1,5 +1,7 @@
 
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes, Navigate } from 'react-router-dom';
+import { useAuth } from './context/AuthContext';
+
 import MainLayout from './layouts/MainLayout';
 import HomePage from './pages/HomePage';
 import StageRoadmapPage from './pages/StageRoadmapPage';
@@ -15,6 +17,29 @@ import TrackOrderPage from './pages/TrackOrderPage';
 import SubscribePage from './pages/SubscribePage';
 import MySubscriptionsPage from './pages/MySubscriptionsPage';
 
+function RoleProtectedRoute({ allowedRole, children }) {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return <div className="p-8 text-center">Loading...</div>;
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (user.role !== allowedRole) {
+    return (
+      <Navigate
+        to={user.role === 'chef' ? '/chef/dashboard' : '/'}
+        replace
+      />
+    );
+  }
+
+  return children;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -27,7 +52,11 @@ export default function App() {
 
           <Route
             path="/my-subscriptions"
-            element={<MySubscriptionsPage />}
+            element={
+              <RoleProtectedRoute allowedRole="customer">
+                <MySubscriptionsPage />
+              </RoleProtectedRoute>
+            }
           />
 
           <Route path="/chef/dashboard" element={<ChefDashboardPage />} />
@@ -43,10 +72,33 @@ export default function App() {
             }
           />
 
-          <Route path="/cart" element={<CartPage />} />
-          <Route path="/checkout" element={<CheckoutPage />} />
+          <Route
+            path="/cart"
+            element={
+              <RoleProtectedRoute allowedRole="customer">
+                <CartPage />
+              </RoleProtectedRoute>
+            }
+          />
+          <Route
+            path="/checkout"
+            element={
+              <RoleProtectedRoute allowedRole="customer">
+                <CheckoutPage />
+              </RoleProtectedRoute>
+            }
+          />
           <Route path="/order-success" element={<OrderSuccessPage />} />
-          <Route path="/my-orders" element={<MyOrdersPage />} />
+
+          <Route
+            path="/my-orders"
+            element={
+              <RoleProtectedRoute allowedRole="customer">
+                <MyOrdersPage />
+              </RoleProtectedRoute>
+            }
+          />
+
           <Route path="/track-order/:id" element={<TrackOrderPage />} />
 
           <Route path="/login" element={<LoginPage />} />

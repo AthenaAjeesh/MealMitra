@@ -155,25 +155,89 @@ export default function SubscribePage() {
       setSubmitting(false);
     }
   };
-
-  if (!isAuthenticated || user?.role !== 'customer') {
-    return (
-      <div className="max-w-3xl mx-auto p-8 text-center">
-        <h2 className="text-2xl font-bold text-gray-800">
-          Customer Login Required
-        </h2>
-        <p className="mt-2 text-gray-600">
-          Please log in with a customer account to subscribe.
+if (!isAuthenticated || user?.role !== 'customer') {
+  return (
+    <div className="max-w-4xl mx-auto px-4 py-10">
+      <div className="text-center mb-10">
+        <h1 className="text-3xl font-bold text-gray-800">
+          MealMitra Meal Plans
+        </h1>
+        <p className="text-gray-600 mt-2">
+          Enjoy affordable, home-cooked meals with flexible subscription plans.
         </p>
-        <button
-          onClick={() => navigate('/login')}
-          className="mt-5 bg-orange-600 text-white px-6 py-3 rounded-lg"
-        >
-          Login
-        </button>
       </div>
-    );
-  }
+
+      <div className="grid sm:grid-cols-3 gap-5">
+        {[
+          {
+            value: 'daily',
+            label: 'Daily Plan',
+            duration: '1 Day',
+            description: 'A flexible option for a single day.',
+          },
+          {
+            value: 'weekly',
+            label: 'Weekly Plan',
+            duration: '7 Days',
+            description: 'Plan your home-style meals for the week.',
+          },
+          {
+            value: 'monthly',
+            label: 'Monthly Plan',
+            duration: '30 Days',
+            description: 'A convenient option for everyday dining.',
+          },
+        ].map((item) => (
+          <div
+            key={item.value}
+            className="bg-white border rounded-2xl p-6 shadow-sm flex flex-col"
+          >
+            <h2 className="text-xl font-bold text-gray-800">
+              {item.label}
+            </h2>
+
+            <p className="text-orange-700 font-semibold mt-2">
+              {item.duration}
+            </p>
+
+            <p className="text-gray-600 text-sm mt-3 flex-grow">
+              {item.description}
+            </p>
+
+            <button
+              onClick={() =>
+              navigate(
+                user?.role === 'chef'
+                  ? '/chef/dashboard'
+                  : '/login',
+                { state: { from: '/subscribe' } }
+              )
+            }
+              className="mt-6 w-full bg-orange-600 hover:bg-orange-700 text-white font-semibold py-3 rounded-lg"
+            >
+              {user?.role === 'chef'
+                ? 'Chef Dashboard'
+                : 'Login to Subscribe'}
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {!isAuthenticated && (
+        <p className="text-center text-gray-600 mt-8">
+          Already have an account?{' '}
+          <button
+            onClick={() => navigate('/login', { state: { from: '/subscribe' } })}
+            className="text-orange-700 font-semibold"
+          >
+            Sign In
+          </button>
+        </p>
+      )}
+    </div>
+  );
+}
+
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-10">
