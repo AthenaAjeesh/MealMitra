@@ -148,7 +148,21 @@ function CheckoutPage() {
 
       const checkout = new window.Razorpay(options);
 
-      checkout.on('payment.failed', (event) => {
+      checkout.on('payment.failed', async (event) => {
+        const failedPaymentId = event.error?.metadata?.payment_id;
+        const failedOrderId = event.error?.metadata?.order_id || paymentOrder.razorpayOrderId;
+
+        if (failedPaymentId) {
+          try {
+            await api.post('/payments/razorpay/failed', {
+              razorpayOrderId: failedOrderId,
+              razorpayPaymentId: failedPaymentId,
+            });
+          } catch (failureUpdateError) {
+            // Keep the order pending if Razorpay failure confirmation is unavailable.
+          }
+        }
+
         setError(
           event.error?.description || 'Payment failed. Please try again.'
         );
