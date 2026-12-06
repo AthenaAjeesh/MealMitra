@@ -83,6 +83,7 @@ const paymentSchema = new Schema(
     },
     // Gateway transaction / UTR reference (populated after payment)
     transactionId: { type: String, trim: true },
+    gatewayOrderId: { type: String, trim: true, index: true },
     paidAt: { type: Date },
   },
   { _id: false }
