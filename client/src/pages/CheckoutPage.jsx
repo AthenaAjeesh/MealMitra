@@ -2,6 +2,19 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 
+const loadRazorpayScript = () => new Promise((resolve) => {
+  if (window.Razorpay) {
+    resolve(true);
+    return;
+  }
+
+  const script = document.createElement('script');
+  script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+  script.onload = () => resolve(true);
+  script.onerror = () => resolve(false);
+  document.body.appendChild(script);
+});
+
 function CheckoutPage() {
   const navigate = useNavigate();
 
@@ -68,14 +81,83 @@ function CheckoutPage() {
     try {
       setSubmitting(true);
 
-      const response = await api.post('/orders', {
+      if (paymentMethod === 'cod') {
+        const response = await api.post('/orders', {
+          deliveryAddress: address,
+          paymentMethod: 'cod',
+        });
+
+        navigate('/order-success', {
+          state: { orders: response.data.orders },
+        });
+        return;
+      }
+
+      const scriptLoaded = await loadRazorpayScript();
+      if (!scriptLoaded) {
+        setError('Unable to load Razorpay Checkout. Please check your internet connection and try again.');
+        return;
+      }
+
+      const response = await api.post('/payments/razorpay/order', {
         deliveryAddress: address,
-        paymentMethod,
+        paymentMethod: 'razorpay',
       });
 
-      navigate('/order-success', {
-        state: { orders: response.data.orders },
+      const paymentOrder = response.data;
+      const options = {
+        key: paymentOrder.keyId,
+        amount: paymentOrder.amount,
+        currency: paymentOrder.currency,
+        name: 'MealMitra',
+        description: 'Payment for your homemade meals',
+        order_id: paymentOrder.razorpayOrderId,
+        prefill: {
+          name: address.fullName,
+          contact: address.phone,
+        },
+        theme: { color: '#6F4E37' },
+        handler: async (paymentResponse) => {
+          try {
+            setSubmitting(true);
+            const verification = await api.post('/payments/razorpay/verify', paymentResponse);
+            navigate('/order-success', {
+              state: { orders: verification.data.orders },
+            });
+          } catch (verificationError) {
+            setError(
+              verificationError.response?.data?.message ||
+              'Payment was received but could not be verified. Please contact support before trying again.'
+            );
+          } finally {
+            setSubmitting(false);
+          }
+        },
+        modal: {
+          ondismiss: async () => {
+            try {
+              await api.post('/payments/razorpay/failed', {
+                razorpayOrderId: paymentOrder.razorpayOrderId,
+              });
+            } catch {
+              // The pending payment can be reviewed from the admin dashboard.
+            }
+          },
+        },
+      };
+
+      const checkout = new window.Razorpay(options);
+      checkout.on('payment.failed', async (event) => {
+        setError(event.error?.description || 'Payment failed. Please try again.');
+        try {
+          await api.post('/payments/razorpay/failed', {
+            razorpayOrderId: paymentOrder.razorpayOrderId,
+          });
+        } catch {
+          // Keep the checkout error visible even if this update fails.
+        }
       });
+      checkout.open();
     } catch (err) {
       setError(
         err.response?.data?.message || 'Unable to place your order.'
@@ -176,10 +258,7 @@ function CheckoutPage() {
                 <div className="space-y-3">
                   {[
                     { value: 'cod', label: 'Cash on Delivery' },
-                    { value: 'upi', label: 'UPI' },
-                    { value: 'card', label: 'Credit / Debit Card' },
-                    { value: 'netbanking', label: 'Net Banking' },
-                    { value: 'wallet', label: 'Wallet' },
+                    { value: 'razorpay', label: 'Pay Online (UPI, Cards, Net Banking, Wallet)' },
                   ].map((method) => (
                     <label
                       key={method.value}
@@ -198,8 +277,7 @@ function CheckoutPage() {
                 </div>
 
                 <p className="text-sm text-gray-500 mt-4">
-                  Online payment options are currently demo selections.
-                  No actual payment will be processed.
+                  Online payments open Razorpay Checkout in test mode. No real money is charged.
                 </p>
               </div>
             </div>
