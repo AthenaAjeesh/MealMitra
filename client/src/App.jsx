@@ -63,6 +63,15 @@ export default function App() {
           <Route path="/chef/dashboard" element={<ChefDashboardPage />} />
 
           <Route
+            path="/admin/dashboard"
+            element={
+              <RoleProtectedRoute allowedRole="admin">
+                <AdminDashboardPage />
+              </RoleProtectedRoute>
+            }
+          />
+
+          <Route
             path="/plans"
             element={
               <StageRoadmapPage
