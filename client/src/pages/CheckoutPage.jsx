@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../services/api';
@@ -94,8 +95,11 @@ function CheckoutPage() {
       }
 
       const scriptLoaded = await loadRazorpayScript();
+
       if (!scriptLoaded) {
-        setError('Unable to load Razorpay Checkout. Please check your internet connection and try again.');
+        setError(
+          'Unable to load Razorpay Checkout. Please check your internet connection and try again.'
+        );
         return;
       }
 
@@ -105,6 +109,7 @@ function CheckoutPage() {
       });
 
       const paymentOrder = response.data;
+
       const options = {
         key: paymentOrder.keyId,
         amount: paymentOrder.amount,
@@ -117,10 +122,16 @@ function CheckoutPage() {
           contact: address.phone,
         },
         theme: { color: '#6F4E37' },
+
         handler: async (paymentResponse) => {
           try {
             setSubmitting(true);
-            const verification = await api.post('/payments/razorpay/verify', paymentResponse);
+
+            const verification = await api.post(
+              '/payments/razorpay/verify',
+              paymentResponse
+            );
+
             navigate('/order-success', {
               state: { orders: verification.data.orders },
             });
@@ -133,30 +144,16 @@ function CheckoutPage() {
             setSubmitting(false);
           }
         },
-        modal: {
-          ondismiss: async () => {
-            try {
-              await api.post('/payments/razorpay/failed', {
-                razorpayOrderId: paymentOrder.razorpayOrderId,
-              });
-            } catch {
-              // The pending payment can be reviewed from the admin dashboard.
-            }
-          },
-        },
       };
 
       const checkout = new window.Razorpay(options);
-      checkout.on('payment.failed', async (event) => {
-        setError(event.error?.description || 'Payment failed. Please try again.');
-        try {
-          await api.post('/payments/razorpay/failed', {
-            razorpayOrderId: paymentOrder.razorpayOrderId,
-          });
-        } catch {
-          // Keep the checkout error visible even if this update fails.
-        }
+
+      checkout.on('payment.failed', (event) => {
+        setError(
+          event.error?.description || 'Payment failed. Please try again.'
+        );
       });
+
       checkout.open();
     } catch (err) {
       setError(
@@ -181,6 +178,7 @@ function CheckoutPage() {
         <p className="text-red-600">
           {error || 'Unable to load checkout.'}
         </p>
+
         <Link to="/cart" className="text-orange-600 mt-4 inline-block">
           Return to Cart
         </Link>
@@ -210,7 +208,6 @@ function CheckoutPage() {
 
             {/* Delivery Address */}
             <div className="lg:col-span-2 space-y-6">
-
               <div className="bg-white rounded-xl shadow-sm p-6">
                 <h2 className="text-xl font-bold mb-5">
                   Delivery Address
@@ -258,7 +255,10 @@ function CheckoutPage() {
                 <div className="space-y-3">
                   {[
                     { value: 'cod', label: 'Cash on Delivery' },
-                    { value: 'razorpay', label: 'Pay Online (UPI, Cards, Net Banking, Wallet)' },
+                    {
+                      value: 'razorpay',
+                      label: 'Pay Online (UPI, Cards, Net Banking, Wallet)',
+                    },
                   ].map((method) => (
                     <label
                       key={method.value}
@@ -271,6 +271,7 @@ function CheckoutPage() {
                         checked={paymentMethod === method.value}
                         onChange={(e) => setPaymentMethod(e.target.value)}
                       />
+
                       {method.label}
                     </label>
                   ))}
@@ -282,9 +283,8 @@ function CheckoutPage() {
               </div>
             </div>
 
-            {/* Detailed Order Summary */}
+            {/* Order Summary */}
             <div className="bg-white rounded-2xl shadow-md border border-orange-100 p-6 h-fit">
-
               <div className="flex items-center justify-between mb-5">
                 <h2 className="text-xl font-bold text-gray-800">
                   Order Summary

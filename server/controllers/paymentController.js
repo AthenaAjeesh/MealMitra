@@ -280,23 +280,22 @@ export const verifyRazorpayPayment = async (req, res, next) => {
 };
 
 // Mark an abandoned or failed checkout as failed. This never marks an order as paid.
+
 export const markRazorpayPaymentFailed = async (req, res, next) => {
   try {
     const { razorpayOrderId } = req.body;
+
     if (!razorpayOrderId) {
-      return res.status(400).json({ success: false, message: 'Razorpay order ID is required.' });
+      return res.status(400).json({
+        success: false,
+        message: 'Razorpay order ID is required.',
+      });
     }
 
-    await Order.updateMany(
-      {
-        customer: req.user._id,
-        'payment.gatewayOrderId': razorpayOrderId,
-        'payment.status': 'pending',
-      },
-      { $set: { 'payment.status': 'failed' } }
-    );
-
-    res.status(200).json({ success: true, message: 'Unsuccessful payment attempt recorded.' });
+    res.status(200).json({
+      success: true,
+      message: 'Payment failure received. Order kept pending for verification or retry.',
+    });
   } catch (error) {
     next(error);
   }
