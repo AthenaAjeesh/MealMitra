@@ -87,6 +87,7 @@ export const updateChefVerification = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Chef not found.' });
     }
 
+    chef.chefProfile = chef.chefProfile || {};
     chef.chefProfile.isVerified = !chef.chefProfile.isVerified;
     await chef.save();
 
