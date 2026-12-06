@@ -22,7 +22,7 @@ const getRazorpay = () => {
 export const createRazorpayOrder = async (req, res, next) => {
   try {
     const { deliveryAddress, paymentMethod } = req.body;
-    const validMethods = ['upi', 'card', 'netbanking', 'wallet'];
+    const validMethods = ['razorpay'];
 
     if (!deliveryAddress || !validMethods.includes(paymentMethod)) {
       return res.status(400).json({
