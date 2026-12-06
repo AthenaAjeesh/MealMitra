@@ -8,14 +8,26 @@ import {
   getChefOrders,
   updateOrderStatus,
   cancelOrder,
+  submitOrderReview,
+  getPublicReviews,
 } from '../controllers/orderController.js';
 
 import { protect, restrictTo } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
+// Public: display submitted customer reviews on the homepage
+router.get('/reviews', getPublicReviews);
+
 // All order routes require authentication
 router.use(protect);
+
+// Customer: review a delivered order
+router.post(
+  '/:id/review',
+  restrictTo('customer'),
+  submitOrderReview
+);
 
 // Customer: place an order
 router.post('/', restrictTo('customer'), placeOrder);

@@ -363,3 +363,120 @@ export const cancelOrder = async (req, res, next) => {
     next(error);
   }
 };
+
+
+// Submit a review for a delivered order
+export const submitOrderReview = async (req, res, next) => {
+  try {
+    const { rating, comment = '' } = req.body;
+
+    const numericRating = Number(rating);
+
+    if (
+      !Number.isInteger(numericRating) ||
+      numericRating < 1 ||
+      numericRating > 5
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Rating must be a whole number between 1 and 5',
+      });
+    }
+
+    if (typeof comment !== 'string' || comment.trim().length > 500) {
+      return res.status(400).json({
+        success: false,
+        message: 'Review comment cannot exceed 500 characters',
+      });
+    }
+
+    const order = await Order.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        customer: req.user._id,
+        status: 'delivered',
+        review: { $exists: false },
+      },
+      {
+        $set: {
+          review: {
+            rating: numericRating,
+            comment: comment.trim(),
+            reviewedAt: new Date(),
+          },
+        },
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
+
+    if (!order) {
+      const existingOrder = await Order.findOne({
+        _id: req.params.id,
+        customer: req.user._id,
+      });
+
+      if (!existingOrder) {
+        return res.status(404).json({
+          success: false,
+          message: 'Order not found',
+        });
+      }
+
+      if (existingOrder.status !== 'delivered') {
+        return res.status(400).json({
+          success: false,
+          message: 'You can review an order only after it is delivered',
+        });
+      }
+
+      return res.status(400).json({
+        success: false,
+        message: 'You have already reviewed this order',
+      });
+    }
+
+    res.status(201).json({
+      success: true,
+      message: 'Review submitted successfully',
+      order,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+
+// Get genuine customer reviews for the homepage
+export const getPublicReviews = async (req, res, next) => {
+  try {
+    const orders = await Order.find({
+      status: 'delivered',
+      'review.rating': { $exists: true },
+      'review.comment': { $nin: ['', null] },
+    })
+      .populate('customer', 'name')
+      .select('review customer items.mealName')
+      .sort({ 'review.reviewedAt': -1 })
+      .limit(6);
+
+    const reviews = orders.map((order) => ({
+      _id: order._id,
+      name: order.customer?.name || 'MealMitra Customer',
+      rating: order.review.rating,
+      comment: order.review.comment,
+      reviewedAt: order.review.reviewedAt,
+      mealName: order.items?.[0]?.mealName || 'Homemade meal',
+    }));
+
+    res.status(200).json({
+      success: true,
+      count: reviews.length,
+      reviews,
+    });
+  } catch (error) {
+    next(error);
+  }
+};

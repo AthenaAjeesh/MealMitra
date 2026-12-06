@@ -238,6 +238,7 @@ export default function HomePage() {
   const [featuredMeals, setFeaturedMeals] = useState([]);
   const [mealsLoading, setMealsLoading] = useState(true);
   const [mealsError, setMealsError] = useState('');
+  const [customerReviews, setCustomerReviews] = useState([]);
 
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -286,6 +287,28 @@ export default function HomePage() {
     };
   }, []);
 
+  // Fetch genuine customer reviews
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchReviews = async () => {
+      try {
+        const response = await api.get('/orders/reviews');
+
+        if (!cancelled) {
+          setCustomerReviews(response.data?.reviews || []);
+        }
+      } catch (error) {
+        console.error('Unable to load customer reviews:', error);
+      }
+    };
+
+    fetchReviews();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const handleSearch = (event) => {
     event.preventDefault();
 
@@ -848,7 +871,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* TESTIMONIALS */}
+      
+      {/* CUSTOMER REVIEWS */}
       <section className="border-t border-[#E8DFD1] bg-[#F7F0E7] py-14">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
 
@@ -858,45 +882,73 @@ export default function HomePage() {
             </p>
 
             <h2 className="mt-1 font-serif text-2xl font-bold text-[#382216] sm:text-3xl">
-              Loved by Students, Professionals & Home Chefs
+              Loved by Our Customers
             </h2>
+
+            <p className="mt-2 text-sm text-[#6E6259]">
+              Real experiences shared by people who have ordered from MealMitra.
+            </p>
           </div>
 
-          <div className="mt-8 grid gap-6 md:grid-cols-3">
-            {TESTIMONIALS.map((item) => (
-              <div
-                key={item.name}
-                className="flex flex-col justify-between rounded-2xl border border-[#E8DFD1] bg-[#FFFDF9] p-6 shadow-sm"
-              >
-                <div>
-                  <div className="flex gap-1 text-[#B47A45]">
-                    {[...Array(5)].map((_, idx) => (
-                      <Star
-                        key={idx}
-                        className="h-4 w-4 fill-current"
-                      />
-                    ))}
+          {customerReviews.length > 0 ? (
+            <div className="mt-8 grid gap-6 md:grid-cols-3">
+              {customerReviews.map((item) => (
+                <div
+                  key={item._id}
+                  className="flex flex-col justify-between rounded-2xl border border-[#E8DFD1] bg-[#FFFDF9] p-6 shadow-sm"
+                >
+                  <div>
+                    <div className="flex gap-1 text-[#B47A45]">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <Star
+                          key={star}
+                          className={`h-4 w-4 ${
+                            star <= item.rating
+                              ? 'fill-current'
+                              : 'fill-none'
+                          }`}
+                        />
+                      ))}
+                    </div>
+
+                    <p className="mt-4 text-sm leading-relaxed text-[#382216]/90">
+                      &ldquo;{item.comment}&rdquo;
+                    </p>
+
+                    <p className="mt-3 text-xs font-medium text-[#A36B43]">
+                      Ordered: {item.mealName}
+                    </p>
                   </div>
 
-                  <p className="mt-4 text-sm leading-relaxed text-[#382216]/90">
-                    &ldquo;{item.quote}&rdquo;
-                  </p>
-                </div>
+                  <div className="mt-5 border-t border-[#E8DFD1] pt-3">
+                    <p className="text-sm font-semibold text-[#382216]">
+                      {item.name}
+                    </p>
 
-                <div className="mt-5 border-t border-[#E8DFD1] pt-3">
-                  <p className="text-sm font-semibold text-[#382216]">
-                    {item.name}
-                  </p>
-
-                  <p className="text-xs text-[#6E6259]">
-                    {item.role}
-                  </p>
+                    <p className="text-xs text-[#6E6259]">
+                      Verified MealMitra Customer
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="mt-8 rounded-2xl border border-[#E8DFD1] bg-[#FFFDF9] p-8 text-center">
+              <Star className="mx-auto h-8 w-8 text-[#B47A45]" />
+
+              <h3 className="mt-3 font-serif text-lg font-bold text-[#382216]">
+                Your experience matters!
+              </h3>
+
+              <p className="mt-2 text-sm text-[#6E6259]">
+                Customer reviews will appear here once delivered orders are reviewed.
+              </p>
+            </div>
+          )}
+
         </div>
       </section>
+
 
     </div>
   );

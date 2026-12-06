@@ -27,6 +27,8 @@ function MyOrdersPage() {
   const [message, setMessage] = useState('');
   const [cancellingId, setCancellingId] = useState(null);
   const [activeTab, setActiveTab] = useState('active');
+  const [reviewDrafts, setReviewDrafts] = useState({});
+  const [submittingReviewId, setSubmittingReviewId] = useState(null);
 
   const fetchOrders = async () => {
     try {
@@ -76,6 +78,38 @@ function MyOrdersPage() {
       );
     } finally {
       setCancellingId(null);
+    }
+  };
+
+  const handleSubmitReview = async (orderId) => {
+    const draft = reviewDrafts[orderId] || {
+      rating: 5,
+      comment: '',
+    };
+
+    try {
+      setSubmittingReviewId(orderId);
+      setError('');
+      setMessage('');
+
+      const response = await api.post(`/orders/${orderId}/review`, {
+        rating: Number(draft.rating),
+        comment: draft.comment,
+      });
+
+      setOrders((previousOrders) =>
+        previousOrders.map((order) =>
+          order._id === orderId ? response.data.order : order
+        )
+      );
+
+      setMessage('Thank you! Your review has been submitted.');
+    } catch (err) {
+      setError(
+        err.response?.data?.message || 'Unable to submit your review.'
+      );
+    } finally {
+      setSubmittingReviewId(null);
     }
   };
 
@@ -220,6 +254,104 @@ function MyOrdersPage() {
           ₹{order.totalAmount}
         </span>
       </div>
+
+
+      {/* Customer Review */}
+      {order.status === 'delivered' && (
+        <div className="mt-5 rounded-xl border border-orange-100 bg-orange-50 p-4">
+          {order.review ? (
+            <div>
+              <h3 className="font-semibold text-gray-800">
+                Your Review
+              </h3>
+
+              <p className="mt-2 text-amber-500">
+                {'★'.repeat(order.review.rating)}
+                {'☆'.repeat(5 - order.review.rating)}
+              </p>
+
+              <p className="mt-2 text-sm text-gray-700">
+                {order.review.comment || 'You rated this order.'}
+              </p>
+
+              <p className="mt-2 text-xs text-gray-500">
+                Reviewed on{' '}
+                {new Date(order.review.reviewedAt).toLocaleDateString('en-IN')}
+              </p>
+            </div>
+          ) : (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                handleSubmitReview(order._id);
+              }}
+            >
+              <h3 className="font-semibold text-gray-800">
+                Rate Your Meal
+              </h3>
+
+              <p className="mt-1 text-sm text-gray-600">
+                How was your experience with this order?
+              </p>
+
+              <label className="mt-3 block text-sm font-medium text-gray-700">
+                Rating
+              </label>
+
+              <select
+                value={reviewDrafts[order._id]?.rating ?? 5}
+                onChange={(event) =>
+                  setReviewDrafts((previous) => ({
+                    ...previous,
+                    [order._id]: {
+                      ...previous[order._id],
+                      rating: Number(event.target.value),
+                    },
+                  }))
+                }
+                className="mt-1 w-full rounded-lg border border-gray-300 bg-white p-3"
+              >
+                <option value={5}>5 - Excellent</option>
+                <option value={4}>4 - Very Good</option>
+                <option value={3}>3 - Good</option>
+                <option value={2}>2 - Fair</option>
+                <option value={1}>1 - Poor</option>
+              </select>
+
+              <label className="mt-3 block text-sm font-medium text-gray-700">
+                Comment (optional)
+              </label>
+
+              <textarea
+                value={reviewDrafts[order._id]?.comment ?? ''}
+                onChange={(event) =>
+                  setReviewDrafts((previous) => ({
+                    ...previous,
+                    [order._id]: {
+                      ...previous[order._id],
+                      comment: event.target.value,
+                    },
+                  }))
+                }
+                maxLength={500}
+                rows={3}
+                placeholder="Share what you liked about your meal..."
+                className="mt-1 w-full rounded-lg border border-gray-300 bg-white p-3"
+              />
+
+              <button
+                type="submit"
+                disabled={submittingReviewId === order._id}
+                className="mt-3 w-full rounded-lg bg-orange-600 py-3 font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
+              >
+                {submittingReviewId === order._id
+                  ? 'Submitting...'
+                  : 'Submit Review'}
+              </button>
+            </form>
+          )}
+        </div>
+      )}
 
       {/* Track Order */}
       {order.status !== 'cancelled' && (
