@@ -141,13 +141,15 @@ const mealSchema = new Schema(
     // Optional discounted price (e.g. for subscribers)
     discountedPrice: {
       type: Number,
-      min: [0, 'Discounted price cannot be negative'],
       validate: {
         validator: function (v) {
-          // discountedPrice must be less than the base price when set
-          return v == null || v < this.price;
+          if (v == null) return true;
+          // Update validators receive a query. The controller checks the
+          // existing price when the update does not include one.
+          const price = this instanceof mongoose.Query ? this.get('price') : this.price;
+          return Number.isFinite(v) && v > 0 && (price == null || v < price);
         },
-        message: 'Discounted price must be less than the base price',
+        message: 'Discounted price must be greater than 0 and less than the base price',
       },
     },
     portionSize: {

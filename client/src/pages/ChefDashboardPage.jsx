@@ -101,13 +101,13 @@ export default function ChefDashboardPage() {
     }
 
     const regularPrice = Number(formData.price);
-    const discountedPrice = formData.discountedPrice
+    const discountedPrice = String(formData.discountedPrice ?? '').trim()
       ? Number(formData.discountedPrice)
-      : undefined;
+      : null;
 
     if (
-      discountedPrice !== undefined &&
-      (discountedPrice <= 0 || discountedPrice >= regularPrice)
+      discountedPrice !== null &&
+      (!Number.isFinite(discountedPrice) || discountedPrice <= 0 || discountedPrice >= regularPrice)
     ) {
       setError('Discounted price must be greater than 0 and lower than regular price.');
       return;
@@ -447,7 +447,8 @@ export default function ChefDashboardPage() {
                   name="discountedPrice"
                   value={formData.discountedPrice}
                   onChange={handleChange}
-                  min="1"
+                  min="0"
+                  step="any"
                   className="w-full border rounded-lg p-3"
                   placeholder="Enter discounted price"
                 />

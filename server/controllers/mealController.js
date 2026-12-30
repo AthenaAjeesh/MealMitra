@@ -40,6 +40,20 @@ const PUBLIC_CHEF_FIELDS =
 // ---------------------------------------------------------------------------
 const isOwner = (meal, userId) => meal.chef.toString() === userId.toString();
 
+const normalizeDiscount = (value) => {
+  if (value == null || (typeof value === 'string' && !value.trim())) {
+    return { value: null };
+  }
+  if (typeof value !== 'number' && typeof value !== 'string') {
+    return { error: 'Discounted price must be a valid number.' };
+  }
+  const number = Number(value);
+  if (!Number.isFinite(number) || number <= 0) {
+    return { error: 'Discounted price must be greater than 0 and less than the base price.' };
+  }
+  return { value: number };
+};
+
 // ---------------------------------------------------------------------------
 // getMeals
 //
@@ -285,6 +299,11 @@ export const createMeal = async (req, res, next) => {
       });
     }
 
+    const discount = normalizeDiscount(discountedPrice);
+    if (discount.error) {
+      return res.status(400).json({ success: false, message: discount.error });
+    }
+
     // ── 3. Create the meal document ──────────────────────────────────────────
     // chef is ALWAYS taken from req.user._id — never from req.body
     const meal = await Meal.create({
@@ -298,7 +317,7 @@ export const createMeal = async (req, res, next) => {
       allergens:   allergens   || [],
       images:      images      || [],
       price,
-      discountedPrice,
+      discountedPrice: discount.value,
       portionSize,
       preparationTime,
       nutrition,
@@ -372,6 +391,20 @@ export const updateMeal = async (req, res, next) => {
       if (req.body[field] !== undefined) {
         updateData[field] = req.body[field];
       }
+    }
+
+    if (Object.hasOwn(updateData, 'discountedPrice') || Object.hasOwn(updateData, 'price')) {
+      const discount = normalizeDiscount(
+        Object.hasOwn(updateData, 'discountedPrice') ? updateData.discountedPrice : meal.discountedPrice
+      );
+      const price = Object.hasOwn(updateData, 'price') ? Number(updateData.price) : meal.price;
+      if (discount.error || (discount.value != null && discount.value >= price)) {
+        return res.status(400).json({
+          success: false,
+          message: discount.error || 'Discounted price must be less than the base price.',
+        });
+      }
+      if (Object.hasOwn(updateData, 'discountedPrice')) updateData.discountedPrice = discount.value;
     }
 
     if (Object.keys(updateData).length === 0) {
