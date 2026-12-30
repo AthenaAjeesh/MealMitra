@@ -446,7 +446,7 @@ function CheckoutPage() {
 
               <button
                 type="submit"
-                disabled={submitting || verificationInFlight.current || razorpayOpen}
+                disabled={submitting || paymentStatus === 'verifying' || razorpayOpen}
                 className="w-full bg-orange-600 hover:bg-orange-700 disabled:bg-gray-400 text-white py-3 rounded-xl font-semibold mt-6 transition"
               >
                 {submitting

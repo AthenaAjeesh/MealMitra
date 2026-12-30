@@ -34,6 +34,8 @@ export default function MealsPage() {
   }, [searchParams]);
 
   useEffect(() => {
+    const controller = new AbortController();
+
     const fetchMeals = async () => {
       try {
         setLoading(true);
@@ -46,16 +48,19 @@ export default function MealsPage() {
         if (category) params.category = category;
         if (dietType) params.dietType = dietType;
 
-        const response = await api.get('/meals', { params });
-        setMeals(response.data.meals);
+        const response = await api.get('/meals', { params, signal: controller.signal });
+        if (!controller.signal.aborted) setMeals(response.data.meals);
       } catch (err) {
-        setError(err.response?.data?.message || 'Failed to load meals.');
+        if (!controller.signal.aborted) {
+          setError(err.response?.data?.message || 'Failed to load meals.');
+        }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
     fetchMeals();
+    return () => controller.abort();
   }, [searchParams, cuisine, category, dietType]);
 
   const handleSearch = (event) => {

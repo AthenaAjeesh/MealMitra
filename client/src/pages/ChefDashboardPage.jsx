@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
@@ -13,6 +13,7 @@ const formatPrice = (price) => Number(price || 0).toLocaleString('en-IN');
 
 export default function ChefDashboardPage() {
   const { user, loading, isAuthenticated, isChef } = useAuth();
+  const userId = user?._id;
 
   const [meals, setMeals] = useState([]);
   const [mealsLoading, setMealsLoading] = useState(true);
@@ -203,7 +204,7 @@ export default function ChefDashboardPage() {
     }
   };
 
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async () => {
     try {
       setOrderError('');
       const response = await api.get('/orders/chef');
@@ -213,7 +214,7 @@ export default function ChefDashboardPage() {
     } finally {
       setOrdersLoading(false);
     }
-  };
+  }, []);
 
   const handleUpdateOrderStatus = async (orderId, status) => {
     try {
@@ -252,18 +253,18 @@ export default function ChefDashboardPage() {
       try {
         const response = await api.get('/meals/chef/my-meals');
         setMeals(response.data.meals);
-      } catch (err) {
+      } catch {
         setError('Could not load your meals.');
       } finally {
         setMealsLoading(false);
       }
     };
 
-    if (isAuthenticated && isChef) {
+    if (isAuthenticated && isChef && userId) {
       fetchMeals();
       fetchOrders();
     }
-  }, [isAuthenticated, isChef, user]);
+  }, [isAuthenticated, isChef, userId, fetchOrders]);
 
   if (loading) {
     return <p className="text-center py-12">Loading...</p>;

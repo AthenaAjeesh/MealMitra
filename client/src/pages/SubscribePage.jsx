@@ -21,16 +21,17 @@ const weekDays = [
   { label: 'Saturday', value: 6 },
 ];
 
+const formatLocalDate = (date) => [
+  date.getFullYear(),
+  String(date.getMonth() + 1).padStart(2, '0'),
+  String(date.getDate()).padStart(2, '0'),
+].join('-');
+
 export default function SubscribePage() {
   const navigate = useNavigate();
   const { user, isAuthenticated, isCustomer, isChef } = useAuth();
 
-  const today = new Date();
-  const todayString = [
-    today.getFullYear(),
-    String(today.getMonth() + 1).padStart(2, '0'),
-    String(today.getDate()).padStart(2, '0'),
-  ].join('-');
+  const [todayString, setTodayString] = useState(() => formatLocalDate(new Date()));
 
   const [plan, setPlan] = useState('weekly');
   const [dietPreference, setDietPreference] = useState('any');
@@ -40,8 +41,8 @@ export default function SubscribePage() {
   const [startDate, setStartDate] = useState(todayString);
 
   const [address, setAddress] = useState({
-    fullName: user?.name || '',
-    phone: user?.phone || '',
+    fullName: null,
+    phone: null,
     line1: '',
     city: '',
     state: '',
@@ -52,15 +53,28 @@ export default function SubscribePage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
+  // Untouched fields follow the profile. An edited value, including an empty
+  // string, remains the user's draft when the profile refreshes.
+  const deliveryAddress = {
+    ...address,
+    fullName: address.fullName ?? user?.name ?? '',
+    phone: address.phone ?? user?.phone ?? '',
+  };
+
   useEffect(() => {
-    if (user) {
-      setAddress((previous) => ({
-        ...previous,
-        fullName: user.name || previous.fullName,
-        phone: user.phone || previous.phone,
-      }));
-    }
-  }, [user]);
+    let timer;
+    const scheduleDateRefresh = () => {
+      const now = new Date();
+      const midnight = new Date(now);
+      midnight.setHours(24, 0, 0, 0);
+      timer = window.setTimeout(() => {
+        setTodayString(formatLocalDate(new Date()));
+        scheduleDateRefresh();
+      }, midnight.getTime() - now.getTime());
+    };
+    scheduleDateRefresh();
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const toggleSlot = (slot) => {
     setPreferredSlots((previous) =>
@@ -107,7 +121,7 @@ export default function SubscribePage() {
       'pincode',
     ];
 
-    if (requiredFields.some((field) => !address[field].trim())) {
+    if (requiredFields.some((field) => !deliveryAddress[field].trim())) {
       setError('Please fill in all delivery address fields.');
       return;
     }
@@ -132,13 +146,13 @@ export default function SubscribePage() {
         budgetPerMeal,
         startDate,
         deliveryAddress: {
-          ...address,
-          fullName: address.fullName.trim(),
-          phone: address.phone.trim(),
-          line1: address.line1.trim(),
-          city: address.city.trim(),
-          state: address.state.trim(),
-          pincode: address.pincode.trim(),
+          ...deliveryAddress,
+          fullName: deliveryAddress.fullName.trim(),
+          phone: deliveryAddress.phone.trim(),
+          line1: deliveryAddress.line1.trim(),
+          city: deliveryAddress.city.trim(),
+          state: deliveryAddress.state.trim(),
+          pincode: deliveryAddress.pincode.trim(),
         },
       });
 
@@ -425,7 +439,7 @@ if (!isAuthenticated || !isCustomer) {
               </label>
               <input
                 name={name}
-                value={address[name]}
+                value={deliveryAddress[name]}
                 onChange={handleAddressChange}
                 required
                 className="w-full border rounded-lg p-3"

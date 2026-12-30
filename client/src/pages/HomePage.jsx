@@ -142,27 +142,6 @@ const PLAN_HIGHLIGHTS = [
   },
 ];
 
-const TESTIMONIALS = [
-  {
-    name: 'Ananya Kulkarni',
-    role: 'Engineering Student, Bengaluru',
-    quote:
-      'Living in a PG made me miss simple varan bhaat and phulkas. MealMitra feels like having a warm tiffin straight from home.',
-  },
-  {
-    name: 'Rohan Deshmukh',
-    role: 'Software Engineer, Koramangala',
-    quote:
-      'The weekly subscription saves me from ordering greasy takeout every night. Pausing meals when I travel is super convenient.',
-  },
-  {
-    name: 'Meenakshi Iyer',
-    role: 'Home Chef Partner',
-    quote:
-      'MealMitra lets me share my traditional South Indian home cooking with students nearby and manage daily orders cleanly.',
-  },
-];
-
 const BACKEND_STATUS_CONFIG = {
   checking: {
     dot: 'bg-amber-400 animate-pulse',
@@ -267,7 +246,7 @@ export default function HomePage() {
         if (!cancelled) {
           setFeaturedMeals(meals.slice(0, 4));
         }
-      } catch (error) {
+      } catch {
         if (!cancelled) {
           setMealsError('Unable to load featured meals right now.');
         }
